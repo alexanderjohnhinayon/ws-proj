@@ -424,6 +424,16 @@ select:focus {
   margin-bottom: 25px;
 }
 
+.auth-error {
+  margin-bottom: 15px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdebea;
+  color: #a52a22;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .auth-card label,
 .profile-edit-form label {
   display: block;

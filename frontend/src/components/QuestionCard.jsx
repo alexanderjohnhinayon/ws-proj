@@ -1,5 +1,6 @@
 
 import { Link } from 'react-router-dom'
+import { getAssetUrl } from '../../api.js'
 
 function QuestionCard({ question }) {
 
@@ -10,7 +11,7 @@ function QuestionCard({ question }) {
 
         {question.profile_picture ? (
           <img
-            src={'/' + question.profile_picture}
+            src={getAssetUrl(question.profile_picture)}
             alt=""
             className="small-avatar"
           />

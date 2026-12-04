@@ -1,47 +1,50 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import { getAssetUrl, getProfile, updateProfile as saveProfile } from '../../api.js'
 
-function Profile({ user, setUser }) {
-
+function Profile({ user, setUser, csrfToken }) {
   const { id } = useParams()
 
   const [profile, setProfile] = useState(null)
   const [questions, setQuestions] = useState([])
-
   const [editing, setEditing] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
   const [bio, setBio] = useState('')
   const [credentials, setCredentials] = useState('')
   const [picture, setPicture] = useState(null)
 
   async function loadProfile() {
+    setLoading(true)
+    setError('')
 
-    const response = await fetch(
-      `/api?action=profile&id=${id}`
-    )
+    try {
+      const data = await getProfile(id)
+      if (!data.success) throw new Error(data.message || 'Unable to load profile.')
 
-    const data = await response.json()
+      setProfile(data.data.user)
+      setQuestions(data.data.questions || [])
 
-    if (data.success) {
+      setBio(data.data.user.bio || '')
+      setCredentials(data.data.user.credentials || '')
 
-      setProfile(data.user)
-      setQuestions(data.questions)
-
-      setBio(data.user.bio || '')
-      setCredentials(data.user.credentials || '')
-
-    } else {
+    } catch (err) {
+      console.error('Profile loading error:', err)
+      setError(err.message || 'Unable to load profile.')
       setProfile(null)
+
+    } finally {
+      setLoading(false)
     }
   }
 
   useEffect(() => {
-    loadProfile()
+    if (id) loadProfile()
   }, [id])
 
   async function updateProfile(e) {
-
     e.preventDefault()
 
     const formData = new FormData()
@@ -53,20 +56,14 @@ function Profile({ user, setUser }) {
       formData.append('profile_picture', picture)
     }
 
-    const response = await fetch('/api?action=update_profile', {
-      method: 'POST',
-      credentials: 'include',
-      body: formData
-    })
+    try {
+      const data = await saveProfile(formData, csrfToken)
+      if (!data.success) throw new Error(data.message || 'Profile update failed.')
 
-    const data = await response.json()
+      setProfile(data.data.user)
 
-    if (data.success) {
-
-      setProfile(data.user)
-
-      if (Number(user.id) === Number(id)) {
-        setUser(data.user)
+      if (user && Number(user.id) === Number(id)) {
+        setUser(data.data.user)
       }
 
       setPicture(null)
@@ -74,15 +71,27 @@ function Profile({ user, setUser }) {
 
       alert('Profile updated successfully!')
 
-      loadProfile()
+      await loadProfile()
 
-    } else {
-      alert(data.message)
+    } catch (err) {
+      console.error('Profile update error:', err)
+      alert(err.message || 'Unable to update profile.')
     }
   }
 
-  if (!profile) {
+  if (loading) {
     return <div className="loading">Loading profile...</div>
+  }
+
+  if (error || !profile) {
+    return (
+      <div className="empty-state">
+        <p>{error || 'Profile not found.'}</p>
+        <button className="primary-btn" onClick={loadProfile}>
+          Try Again
+        </button>
+      </div>
+    )
   }
 
   const isOwner = user && Number(user.id) === Number(id)
@@ -95,23 +104,18 @@ function Profile({ user, setUser }) {
         <div className="profile-header">
 
           {profile.profile_picture ? (
-
             <img
-              src={'/' + profile.profile_picture}
+              src={getAssetUrl(profile.profile_picture)}
               alt="Profile"
               className="profile-avatar"
             />
-
           ) : (
-
             <div className="profile-avatar-placeholder">
-              {profile.username[0].toUpperCase()}
+              {profile.username?.[0]?.toUpperCase() || '?'}
             </div>
-
           )}
 
           <div className="profile-info">
-
             <h1>{profile.username}</h1>
 
             <p className="credentials">
@@ -119,9 +123,12 @@ function Profile({ user, setUser }) {
             </p>
 
             <p>
-              Member since {new Date(profile.created_at).toLocaleDateString()}
+              Member since {
+                profile.created_at
+                  ? new Date(profile.created_at).toLocaleDateString()
+                  : 'Unknown'
+              }
             </p>
-
           </div>
 
           {isOwner && (
@@ -136,15 +143,11 @@ function Profile({ user, setUser }) {
         </div>
 
         <div className="profile-bio">
-
           <h3>About Me</h3>
-
           <p>{profile.bio || 'This user has not added a bio yet.'}</p>
-
         </div>
 
         {editing && isOwner && (
-
           <form className="profile-edit-form" onSubmit={updateProfile}>
 
             <h3>Edit Your Profile</h3>
@@ -157,7 +160,9 @@ function Profile({ user, setUser }) {
               onChange={e => setPicture(e.target.files[0] || null)}
             />
 
-            <small>Accepted formats: JPG, PNG, WEBP. Maximum 2MB.</small>
+            <small>
+              Accepted formats: JPG, PNG, WEBP. Maximum 2MB.
+            </small>
 
             <label>Credentials / Background</label>
 
@@ -166,7 +171,7 @@ function Profile({ user, setUser }) {
               placeholder="Example: BSIT Student, Web Developer"
               value={credentials}
               onChange={e => setCredentials(e.target.value)}
-              maxLength="255"
+              maxLength={255}
             />
 
             <label>Biography</label>
@@ -175,15 +180,14 @@ function Profile({ user, setUser }) {
               placeholder="Tell the community about yourself..."
               value={bio}
               onChange={e => setBio(e.target.value)}
-              maxLength="1000"
+              maxLength={1000}
             />
 
-            <button className="primary-btn">
+            <button className="primary-btn" type="submit">
               Save Changes
             </button>
 
           </form>
-
         )}
 
       </div>
@@ -193,9 +197,7 @@ function Profile({ user, setUser }) {
         <h2>Questions by {profile.username}</h2>
 
         {questions.length > 0 ? (
-
           questions.map(q => (
-
             <div className="question-card" key={q.id}>
 
               <Link
@@ -209,18 +211,14 @@ function Profile({ user, setUser }) {
                 {q.description}
               </p>
 
-              <span>💬 {q.comment_count} Answers</span>
+              <span>💬 {q.comment_count || 0} Answers</span>
 
             </div>
-
           ))
-
         ) : (
-
           <div className="empty-state">
             <p>No questions posted yet.</p>
           </div>
-
         )}
 
       </section>

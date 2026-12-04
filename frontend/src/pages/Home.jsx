@@ -2,8 +2,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import QuestionCard from '../components/QuestionCard'
+import { createQuestion as postQuestion, getQuestions } from '../../api.js'
 
-function Home({ user }) {
+function Home({ user, csrfToken }) {
 
   const [questions, setQuestions] = useState([])
   const [title, setTitle] = useState('')
@@ -11,19 +12,23 @@ function Home({ user }) {
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [sort, setSort] = useState('newest')
+  const [error, setError] = useState('')
 
   async function loadQuestions() {
 
     try {
-      const response = await fetch('/api?action=questions')
-      const data = await response.json()
+      const data = await getQuestions()
 
       if (data.success) {
-        setQuestions(data.questions)
+        setQuestions(Array.isArray(data.data) ? data.data : [])
+        setError('')
+      } else {
+        setError(data.message || 'Unable to load discussions.')
       }
 
     } catch (error) {
       console.error(error)
+      setError(error.message || 'Unable to connect to the server.')
     }
   }
 
@@ -35,31 +40,19 @@ function Home({ user }) {
 
     e.preventDefault()
 
-    const response = await fetch('/api?action=create_question', {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        title,
-        description
-      })
-    })
+    try {
+      const data = await postQuestion({ title, description }, csrfToken)
 
-    const data = await response.json()
-
-    if (data.success) {
-      alert(data.message)
-
-      setTitle('')
-      setDescription('')
-      setShowForm(false)
-
-      loadQuestions()
-
-    } else {
-      alert(data.message)
+      if (data.success) {
+        setTitle('')
+        setDescription('')
+        setShowForm(false)
+        await loadQuestions()
+      } else {
+        alert(data.message)
+      }
+    } catch (error) {
+      alert(error.message || 'Unable to connect to the server.')
     }
   }
 
@@ -141,7 +134,7 @@ function Home({ user }) {
                 placeholder="What is your question?"
                 value={title}
                 onChange={e => setTitle(e.target.value)}
-                maxLength="255"
+                maxLength="200"
                 required
               />
 
@@ -193,7 +186,12 @@ function Home({ user }) {
 
           <div className="question-list">
 
-            {filteredQuestions.length > 0 ? (
+            {error ? (
+              <div className="empty-state" role="alert">
+                <h3>Unable to load discussions.</h3>
+                <p>{error}</p>
+              </div>
+            ) : filteredQuestions.length > 0 ? (
 
               filteredQuestions.map(question => (
                 <QuestionCard

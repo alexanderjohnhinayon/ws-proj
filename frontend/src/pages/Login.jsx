@@ -1,8 +1,9 @@
 
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { loginUser } from '../../api.js'
 
-function Login({ setUser }) {
+function Login({ setUser, setCsrfToken }) {
 
   const navigate = useNavigate()
 
@@ -15,20 +16,12 @@ function Login({ setUser }) {
 
     try {
 
-      const response = await fetch('/api?action=login', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ email, password })
-      })
-
-      const data = await response.json()
+      const data = await loginUser({ email, password })
 
       if (data.success) {
 
-        setUser(data.user)
+        setUser(data.data.user)
+        setCsrfToken(data.data.csrf_token)
 
         alert('Welcome to PangutanaBai!')
 
@@ -41,7 +34,7 @@ function Login({ setUser }) {
       }
 
     } catch (error) {
-      alert('Unable to connect to the server.')
+      alert(error.message || 'Unable to connect to the server.')
     }
   }
 

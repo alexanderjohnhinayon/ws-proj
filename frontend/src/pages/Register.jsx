@@ -1,8 +1,9 @@
 
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { registerUser } from '../../api.js'
 
-function Register() {
+function Register({ setUser, setCsrfToken }) {
 
   const navigate = useNavigate()
 
@@ -12,60 +13,66 @@ function Register() {
     password: '',
     confirmPassword: ''
   })
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   function handleChange(e) {
-
     setForm({
       ...form,
       [e.target.name]: e.target.value
     })
-
+    setError('')
   }
 
   async function handleRegister(e) {
 
     e.preventDefault()
+    setError('')
+
+    const username = form.username.trim()
+    const email = form.email.trim()
 
     if (form.password !== form.confirmPassword) {
-      alert('Passwords do not match!')
+      setError('Passwords do not match.')
       return
     }
 
-    if (form.password.length < 8) {
-      alert('Password must be at least 8 characters.')
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
+      setError('Username must be 3-30 characters and contain only letters, numbers, and underscores.')
       return
     }
+
+    if (form.password.length < 8 || form.password.length > 72) {
+      setError('Password must be between 8 and 72 characters.')
+      return
+    }
+
+    setSubmitting(true)
 
     try {
-
-      const response = await fetch('/api?action=register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          username: form.username,
-          email: form.email,
-          password: form.password
-        })
+      const data = await registerUser({
+        username,
+        email,
+        password: form.password
       })
 
-      const data = await response.json()
-
       if (data.success) {
-
-        alert('Account created successfully! You can now log in.')
-
-        navigate('/login')
-
+        if (setUser && data.data?.user) {
+          setUser(data.data.user)
+        }
+        if (setCsrfToken && data.data?.csrf_token) {
+          setCsrfToken(data.data.csrf_token)
+        }
+        navigate('/')
       } else {
-
-        alert(data.message)
-
+        setError(data.message || 'Registration failed.')
       }
 
     } catch (error) {
-      alert('Unable to connect to the server.')
+      console.error('Registration error:', error)
+      setError(error.message || 'Unable to connect to the server. Please try again.')
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -82,6 +89,12 @@ function Register() {
 
         <p>Create an account and start asking questions.</p>
 
+        {error && (
+          <div className="auth-error" role="alert">
+            {error}
+          </div>
+        )}
+
         <label>Username</label>
 
         <input
@@ -90,7 +103,9 @@ function Register() {
           placeholder="Choose a username"
           value={form.username}
           onChange={handleChange}
-          maxLength="50"
+          minLength={3}
+          maxLength={30}
+          pattern="[a-zA-Z0-9_]+"
           required
         />
 
@@ -113,6 +128,8 @@ function Register() {
           placeholder="At least 8 characters"
           value={form.password}
           onChange={handleChange}
+          minLength={8}
+          maxLength={72}
           required
         />
 
@@ -127,8 +144,8 @@ function Register() {
           required
         />
 
-        <button type="submit" className="primary-btn full-btn">
-          Create Account
+        <button type="submit" className="primary-btn full-btn" disabled={submitting}>
+          {submitting ? 'Creating Account...' : 'Create Account'}
         </button>
 
         <div className="auth-footer">

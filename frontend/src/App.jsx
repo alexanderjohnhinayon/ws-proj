@@ -10,23 +10,31 @@ import Register from './pages/Register'
 import Question from './pages/Question'
 import Profile from './pages/Profile'
 
+import { getCurrentUser } from '../api.js'
+
 function App() {
 
   const [user, setUser] = useState(null)
+  const [csrfToken, setCsrfToken] = useState(null)
   const [loading, setLoading] = useState(true)
 
   async function checkSession() {
     try {
-      const response = await fetch('/api?action=me', {
-        credentials: 'include'
-      })
 
-      const data = await response.json()
+      const data = await getCurrentUser()
 
-      setUser(data.success ? data.user : null)
+      if (data.success) {
+        setUser(data.data?.user || null)
+        setCsrfToken(data.data?.csrf_token || null)
+      } else {
+        setUser(null)
+        setCsrfToken(null)
+      }
 
     } catch (error) {
-      console.error(error)
+      console.error('Session error:', error)
+      setUser(null)
+      setCsrfToken(null)
     } finally {
       setLoading(false)
     }
@@ -42,13 +50,18 @@ function App() {
 
   return (
     <>
-      <Navbar user={user} setUser={setUser} />
+      <Navbar
+        user={user}
+        setUser={setUser}
+        csrfToken={csrfToken}
+        setCsrfToken={setCsrfToken}
+      />
 
       <Routes>
 
         <Route
           path="/"
-          element={<Home user={user} />}
+          element={<Home user={user} csrfToken={csrfToken} />}
         />
 
         <Route
@@ -56,7 +69,10 @@ function App() {
           element={
             user
               ? <Navigate to="/" />
-              : <Login setUser={setUser} />
+              : <Login
+                  setUser={setUser}
+                  setCsrfToken={setCsrfToken}
+                />
           }
         />
 
@@ -65,18 +81,27 @@ function App() {
           element={
             user
               ? <Navigate to="/" />
-              : <Register />
+              : <Register
+                  setUser={setUser}
+                  setCsrfToken={setCsrfToken}
+                />
           }
         />
 
         <Route
           path="/question/:id"
-          element={<Question user={user} />}
+          element={<Question user={user} csrfToken={csrfToken} />}
         />
 
         <Route
           path="/profile/:id"
-          element={<Profile user={user} setUser={setUser} />}
+          element={
+            <Profile
+              user={user}
+              setUser={setUser}
+              csrfToken={csrfToken}
+            />
+          }
         />
 
         <Route
