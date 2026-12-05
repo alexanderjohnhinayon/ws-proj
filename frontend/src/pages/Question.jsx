@@ -1,28 +1,44 @@
 
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import CommentCard from '../components/CommentCard'
+import {
+  createComment,
+  deleteQuestion,
+  getQuestion,
+  updateQuestion,
+  voteComment
+} from '../../api.js'
 
-function Question({ user }) {
+function Question({ user, csrfToken }) {
 
   const { id } = useParams()
+  const navigate = useNavigate()
 
   const [question, setQuestion] = useState(null)
   const [comments, setComments] = useState([])
   const [content, setContent] = useState('')
+  const [error, setError] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDescription, setEditDescription] = useState('')
+  const [savingQuestion, setSavingQuestion] = useState(false)
 
   async function loadQuestion() {
 
-    const response = await fetch(
-      `/api?action=question&id=${id}`,
-      { credentials: 'include' }
-    )
+    try {
+      const result = await getQuestion(id)
 
-    const data = await response.json()
-
-    if (data.success) {
-      setQuestion(data.question)
-      setComments(data.comments)
+      if (result.success) {
+        setQuestion(result.data.question)
+        setComments(result.data.comments)
+        setError('')
+      } else {
+        setError(result.message || 'Unable to load this discussion.')
+      }
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to connect to the server.')
     }
   }
 
@@ -34,26 +50,17 @@ function Question({ user }) {
 
     e.preventDefault()
 
-    const response = await fetch('/api?action=create_comment', {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        question_id: id,
-        content
-      })
-    })
+    try {
+      const data = await createComment(id, content, csrfToken)
 
-    const data = await response.json()
-
-    if (data.success) {
-      alert(data.message)
-      setContent('')
-      loadQuestion()
-    } else {
-      alert(data.message)
+      if (data.success) {
+        setContent('')
+        await loadQuestion()
+      } else {
+        alert(data.message)
+      }
+    } catch (error) {
+      alert(error.message || 'Unable to connect to the server.')
     }
   }
 
@@ -69,25 +76,72 @@ function Question({ user }) {
 
     const newVote = currentVote === value ? 0 : value
 
-    const response = await fetch('/api?action=vote', {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        comment_id: commentId,
-        vote_value: newVote
-      })
-    })
+    try {
+      const data = await voteComment(commentId, newVote, csrfToken)
 
-    const data = await response.json()
-
-    if (data.success) {
-      loadQuestion()
-    } else {
-      alert(data.message)
+      if (data.success) {
+        await loadQuestion()
+      } else {
+        alert(data.message)
+      }
+    } catch (error) {
+      alert(error.message || 'Unable to connect to the server.')
     }
+  }
+
+  function startEditing() {
+    setEditTitle(question.title)
+    setEditDescription(question.description)
+    setActionError('')
+    setEditing(true)
+  }
+
+  async function saveQuestion(e) {
+    e.preventDefault()
+    setSavingQuestion(true)
+    setActionError('')
+
+    try {
+      const result = await updateQuestion(
+        id,
+        { title: editTitle, description: editDescription },
+        csrfToken
+      )
+
+      if (!result.success) {
+        throw new Error(result.message || 'Unable to update question.')
+      }
+
+      setQuestion(current => ({ ...current, ...result.data.question }))
+      setEditing(false)
+    } catch (requestError) {
+      setActionError(requestError.message || 'Unable to update question.')
+    } finally {
+      setSavingQuestion(false)
+    }
+  }
+
+  async function removeQuestion() {
+    if (!window.confirm('Delete this question and all of its answers? This cannot be undone.')) {
+      return
+    }
+
+    setActionError('')
+    try {
+      const result = await deleteQuestion(id, csrfToken)
+      if (!result.success) {
+        throw new Error(result.message || 'Unable to delete question.')
+      }
+      navigate('/')
+    } catch (requestError) {
+      setActionError(requestError.message || 'Unable to delete question.')
+    }
+  }
+
+  const isAuthor = user && Number(user.id) === Number(question?.author_id)
+
+  if (!question && error) {
+    return <div className="loading" role="alert">{error}</div>
   }
 
   if (!question) {
@@ -115,11 +169,61 @@ function Question({ user }) {
           </span>
         </div>
 
-        <h1>{question.title}</h1>
+        {isAuthor && !editing && (
+          <div className="form-buttons">
+            <button type="button" className="primary-btn" onClick={startEditing}>
+              Edit Question
+            </button>
+            <button type="button" className="cancel-btn" onClick={removeQuestion}>
+              Delete Question
+            </button>
+          </div>
+        )}
 
-        <p className="discussion-description">
-          {question.description}
-        </p>
+        {editing ? (
+          <form className="question-form" onSubmit={saveQuestion}>
+            <h2>Edit Question</h2>
+            <input
+              type="text"
+              value={editTitle}
+              onChange={e => setEditTitle(e.target.value)}
+              maxLength={200}
+              required
+            />
+            <textarea
+              value={editDescription}
+              onChange={e => setEditDescription(e.target.value)}
+              maxLength={10000}
+              required
+            />
+            {actionError && <p className="auth-error" role="alert">{actionError}</p>}
+            <div className="form-buttons">
+              <button type="submit" className="primary-btn" disabled={savingQuestion}>
+                {savingQuestion ? 'Saving...' : 'Save Changes'}
+              </button>
+              <button
+                type="button"
+                className="cancel-btn"
+                onClick={() => {
+                  setEditing(false)
+                  setActionError('')
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <h1>{question.title}</h1>
+            <p className="discussion-description">
+              {question.description}
+            </p>
+          </>
+        )}
+        {actionError && !editing && (
+          <p className="auth-error" role="alert">{actionError}</p>
+        )}
 
       </div>
 

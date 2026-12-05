@@ -1,4 +1,6 @@
 
+import { getAssetUrl } from '../../api.js'
+
 function CommentCard({ comment, user, onVote }) {
 
   return (
@@ -8,7 +10,7 @@ function CommentCard({ comment, user, onVote }) {
 
         {comment.profile_picture ? (
           <img
-            src={'/' + comment.profile_picture}
+            src={getAssetUrl(comment.profile_picture)}
             alt=""
             className="small-avatar"
           />

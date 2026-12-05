@@ -1,19 +1,25 @@
 
 import { Link, useNavigate } from 'react-router-dom'
+import { getAssetUrl, logoutUser } from '../../api.js'
 
-function Navbar({ user, setUser }) {
+function Navbar({ user, setUser, csrfToken, setCsrfToken }) {
 
   const navigate = useNavigate()
 
   async function logout() {
 
-    await fetch('/api?action=logout', {
-      method: 'POST',
-      credentials: 'include'
-    })
-
-    setUser(null)
-    navigate('/login')
+    try {
+      const data = await logoutUser(csrfToken)
+      if (!data.success) {
+        alert(data.message || 'Unable to log out.')
+        return
+      }
+      setUser(null)
+      setCsrfToken(null)
+      navigate('/login')
+    } catch (error) {
+      alert(error.message || 'Unable to connect to the server.')
+    }
   }
 
   return (
@@ -32,7 +38,7 @@ function Navbar({ user, setUser }) {
             <Link to={`/profile/${user.id}`} className="nav-profile">
               {user.profile_picture ? (
                 <img
-                  src={'/' + user.profile_picture}
+                  src={getAssetUrl(user.profile_picture)}
                   alt="Profile"
                   className="nav-avatar"
                 />

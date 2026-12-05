@@ -7,16 +7,10 @@ export default defineConfig({
 
   server: {
     proxy: {
-      '/api': {
+      '/backend': {
         target: 'http://localhost',
         changeOrigin: true,
-        rewrite: () => '/pangutanabai-backend/api.php'
-      },
-
-      '/uploads': {
-        target: 'http://localhost',
-        changeOrigin: true,
-        rewrite: (path) => '/pangutanabai-backend' + path
+        rewrite: (path) => path.replace(/^\/backend/, '/WS-proj/backend')
       }
     }
   }
