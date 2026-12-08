@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 
 import Navbar from './components/Navbar'
 
@@ -9,10 +9,14 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Question from './pages/Question'
 import Profile from './pages/Profile'
+import Saved from './pages/Saved'
+import Notifications from './pages/Notifications'
+import Admin from './pages/Admin'
 
 import { getCurrentUser } from '../api.js'
 
 function App() {
+  const location = useLocation()
 
   const [user, setUser] = useState(null)
   const [csrfToken, setCsrfToken] = useState(null)
@@ -44,12 +48,13 @@ function App() {
     checkSession()
   }, [])
 
-  if (loading) {
+  const needsSession = ['/saved', '/notifications', '/admin'].includes(location.pathname)
+  if (loading && needsSession) {
     return <div className="loading">Loading PangutanaBai...</div>
   }
 
   return (
-    <>
+    <div className="app-shell">
       <Navbar
         user={user}
         setUser={setUser}
@@ -57,60 +62,76 @@ function App() {
         setCsrfToken={setCsrfToken}
       />
 
-      <Routes>
+      <div className="app-content">
+        <Routes>
 
-        <Route
-          path="/"
-          element={<Home user={user} csrfToken={csrfToken} />}
-        />
+          <Route
+            path="/"
+            element={<Home user={user} csrfToken={csrfToken} />}
+          />
 
-        <Route
-          path="/login"
-          element={
-            user
-              ? <Navigate to="/" />
-              : <Login
-                  setUser={setUser}
-                  setCsrfToken={setCsrfToken}
-                />
-          }
-        />
+          <Route
+            path="/login"
+            element={
+              user
+                ? <Navigate to="/" />
+                : <Login
+                    setUser={setUser}
+                    setCsrfToken={setCsrfToken}
+                  />
+            }
+          />
 
-        <Route
-          path="/register"
-          element={
-            user
-              ? <Navigate to="/" />
-              : <Register
-                  setUser={setUser}
-                  setCsrfToken={setCsrfToken}
-                />
-          }
-        />
+          <Route
+            path="/register"
+            element={
+              user
+                ? <Navigate to="/" />
+                : <Register
+                    setUser={setUser}
+                    setCsrfToken={setCsrfToken}
+                  />
+            }
+          />
 
-        <Route
-          path="/question/:id"
-          element={<Question user={user} csrfToken={csrfToken} />}
-        />
+          <Route
+            path="/question/:id"
+            element={<Question user={user} csrfToken={csrfToken} />}
+          />
 
-        <Route
-          path="/profile/:id"
-          element={
-            <Profile
-              user={user}
-              setUser={setUser}
-              csrfToken={csrfToken}
-            />
-          }
-        />
+          <Route
+            path="/profile/:id"
+            element={
+              <Profile
+                user={user}
+                setUser={setUser}
+                csrfToken={csrfToken}
+              />
+            }
+          />
 
-        <Route
-          path="*"
-          element={<Navigate to="/" />}
-        />
+          <Route
+            path="/saved"
+            element={<Saved user={user} csrfToken={csrfToken} />}
+          />
 
-      </Routes>
-    </>
+          <Route
+            path="/notifications"
+            element={<Notifications csrfToken={csrfToken} />}
+          />
+
+          <Route
+            path="/admin"
+            element={<Admin user={user} csrfToken={csrfToken} />}
+          />
+
+          <Route
+            path="*"
+            element={<Navigate to="/" />}
+          />
+        </Routes>
+      </div>
+    </div>
   )
 }
 

@@ -33,8 +33,7 @@ try {
     $stmt = $pdo->prepare(
         "UPDATE questions
          SET title = :title, content = :content
-         WHERE id = :id AND user_id = :user_id
-         RETURNING id, user_id AS author_id, title, content AS description, created_at"
+         WHERE id = :id AND user_id = :user_id"
     );
     $stmt->execute([
         ":title" => $title,
@@ -42,7 +41,15 @@ try {
         ":id" => $questionId,
         ":user_id" => $userId
     ]);
-    $question = $stmt->fetch();
+    $questionStmt = $pdo->prepare(
+        "SELECT id, user_id AS author_id, title, content AS description, created_at
+         FROM questions WHERE id = :id AND user_id = :user_id"
+    );
+    $questionStmt->execute([
+        ":id" => $questionId,
+        ":user_id" => $userId
+    ]);
+    $question = $questionStmt->fetch();
 
     if (!$question) {
         $check = $pdo->prepare("SELECT 1 FROM questions WHERE id = :id");

@@ -45,8 +45,7 @@ try {
 
     $stmt = $pdo->prepare(
         "INSERT INTO comments (question_id, user_id, content)
-         VALUES (:question_id, :user_id, :content)
-         RETURNING id, question_id, user_id, content, created_at"
+         VALUES (:question_id, :user_id, :content)"
     );
 
     $stmt->execute([
@@ -55,7 +54,13 @@ try {
         ":content" => $content
     ]);
 
-    $comment = $stmt->fetch();
+    $commentId = (int)$pdo->lastInsertId();
+    $commentStmt = $pdo->prepare(
+        "SELECT id, question_id, user_id, content, created_at
+         FROM comments WHERE id = :id"
+    );
+    $commentStmt->execute([":id" => $commentId]);
+    $comment = $commentStmt->fetch();
 
     sendResponse(true, "Comment posted successfully.", $comment, 201);
 

@@ -57,14 +57,9 @@ try {
     $stmt = $pdo->prepare(
         "INSERT INTO votes (comment_id, user_id, vote_type)
          VALUES (:comment_id, :user_id, :vote_type)
-
-         ON CONFLICT (comment_id, user_id)
-
-         DO UPDATE SET
-            vote_type = EXCLUDED.vote_type,
-            created_at = CURRENT_TIMESTAMP
-
-         RETURNING id, comment_id, user_id, vote_type"
+         ON DUPLICATE KEY UPDATE
+            vote_type = VALUES(vote_type),
+            created_at = CURRENT_TIMESTAMP"
     );
 
     $stmt->execute([
@@ -73,7 +68,15 @@ try {
         ":vote_type" => $voteType
     ]);
 
-    $vote = $stmt->fetch();
+    $voteStmt = $pdo->prepare(
+        "SELECT id, comment_id, user_id, vote_type
+         FROM votes WHERE comment_id = :comment_id AND user_id = :user_id"
+    );
+    $voteStmt->execute([
+        ":comment_id" => $commentId,
+        ":user_id" => $userId
+    ]);
+    $vote = $voteStmt->fetch();
 
     sendResponse(true, "Vote recorded successfully.", $vote);
 

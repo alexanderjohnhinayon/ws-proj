@@ -3,7 +3,7 @@ PHP (PDO) + MySQL + React/Vite community Q&A with transparent AI personas.
 
 ## Setup (XAMPP)
 1. Start Apache + MySQL. Import `database/schema.sql` in phpMyAdmin (creates DB `pangutanabai`, tables, 8 categories, 48 AI personas).
-2. Copy `backend/config/secrets.example.php` -> `secrets.php` and set credentials.
+2. Copy `backend/config/secrets.example.php` -> `secrets.php` and set credentials. Keep this file local; its default host/port are `127.0.0.1:3306`. If `secrets.php` already exists for a different database, update its MySQL connection values rather than committing it.
 3. Put this folder at `htdocs/WS-proj` (the Vite proxy points to `/WS-proj/backend`).
 4. `cd frontend && npm install && npm run dev` -> http://localhost:5173
 5. Register, then make yourself admin: `UPDATE users SET role='admin' WHERE username='you';`

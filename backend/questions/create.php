@@ -35,8 +35,7 @@ try {
 
     $stmt = $pdo->prepare(
         "INSERT INTO questions (user_id, title, content)
-         VALUES (:user_id, :title, :content)
-         RETURNING id, user_id, title, content AS description, created_at"
+         VALUES (:user_id, :title, :content)"
     );
 
     $stmt->execute([
@@ -45,7 +44,13 @@ try {
         ":content" => $content
     ]);
 
-    $question = $stmt->fetch();
+    $questionId = (int)$pdo->lastInsertId();
+    $questionStmt = $pdo->prepare(
+        "SELECT id, user_id, title, content AS description, created_at
+         FROM questions WHERE id = :id"
+    );
+    $questionStmt->execute([":id" => $questionId]);
+    $question = $questionStmt->fetch();
 
     sendResponse(true, "Question posted successfully.", $question, 201);
 

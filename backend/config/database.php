@@ -10,7 +10,7 @@ $password = $config["password"];
 
 $configuredPort = $config["port"] ?? getenv("DB_PORT");
 $port = ($configuredPort === null || $configuredPort === false || $configuredPort === "")
-    ? 5432
+    ? 3306
     : filter_var($configuredPort, FILTER_VALIDATE_INT);
 if ($port === false || $port < 1 || $port > 65535) {
     error_log("Database connection failed: invalid database port.");
@@ -23,11 +23,9 @@ if ($port === false || $port < 1 || $port > 65535) {
     exit;
 }
 
-$endpointId = preg_replace("/-pooler$/", "", explode(".", $host, 2)[0]);
-
 try {
 
-    $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;sslmode=require;options='endpoint=$endpointId'";
+    $dsn = "mysql:host=$host;port=$port;dbname=$dbname;charset=utf8mb4";
 
     $pdo = new PDO(
         $dsn,
@@ -36,7 +34,8 @@ try {
         [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES => false
+            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_TIMEOUT => 5
         ]
     );
 
