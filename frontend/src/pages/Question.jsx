@@ -6,8 +6,6 @@ import {
   createComment,
   deleteQuestion,
   getQuestion,
-  isQuestionEdited,
-  markQuestionEdited,
   updateQuestion,
   voteComment
 } from '../../api.js'
@@ -114,12 +112,7 @@ function Question({ user, csrfToken }) {
         throw new Error(result.message || 'Unable to update question.')
       }
 
-      markQuestionEdited(id)
-      setQuestion(current => ({
-        ...current,
-        ...result.data.question,
-        edited_at: result.data.question.edited_at || new Date().toISOString()
-      }))
+      setQuestion(current => ({ ...current, ...result.data.question }))
       setEditing(false)
     } catch (requestError) {
       setActionError(requestError.message || 'Unable to update question.')
@@ -174,9 +167,6 @@ function Question({ user, csrfToken }) {
           <span className="question-date">
             {new Date(question.created_at).toLocaleString()}
           </span>
-          {isQuestionEdited(question) && (
-            <span className="edited-badge">Edited post</span>
-          )}
         </div>
 
         {isAuthor && !editing && (
@@ -201,10 +191,10 @@ function Question({ user, csrfToken }) {
               required
             />
             <textarea
-              placeholder="Add more details (optional)"
               value={editDescription}
               onChange={e => setEditDescription(e.target.value)}
               maxLength={10000}
+              required
             />
             {actionError && <p className="auth-error" role="alert">{actionError}</p>}
             <div className="form-buttons">
@@ -225,9 +215,6 @@ function Question({ user, csrfToken }) {
           </form>
         ) : (
           <>
-            {question.category && (
-              <span className="question-category">{question.category}</span>
-            )}
             <h1>{question.title}</h1>
             <p className="discussion-description">
               {question.description}

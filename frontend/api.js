@@ -1,39 +1,25 @@
 const API_URL = (import.meta.env.VITE_API_BASE_URL || '/backend').replace(/\/+$/, '')
-const API_TIMEOUT_MS = 30000
 
 async function apiRequest(endpoint, options = {}) {
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    credentials: 'include',
+    ...options
+  })
+
+  const text = await response.text()
+  let result
 
   try {
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      credentials: 'include',
-      ...options,
-      signal: controller.signal
-    })
-
-    const text = await response.text()
-    let result
-
-    try {
-      result = JSON.parse(text)
-    } catch {
-      throw new Error(`The server returned an invalid response (${response.status}).`)
-    }
-
-    if (!response.ok && result.success !== false) {
-      throw new Error(result.message || `Server error: ${response.status}`)
-    }
-
-    return result
-  } catch (error) {
-    if (error.name === 'AbortError') {
-      throw new Error('The server took too long to respond. Check the backend and database connection.')
-    }
-    throw error
-  } finally {
-    clearTimeout(timeoutId)
+    result = JSON.parse(text)
+  } catch {
+    throw new Error(`The server returned an invalid response (${response.status}).`)
   }
+
+  if (!response.ok && result.success !== false) {
+    throw new Error(result.message || `Server error: ${response.status}`)
+  }
+
+  return result
 }
 
 function jsonOptions(body, csrfToken, method = 'POST') {
@@ -70,14 +56,10 @@ export function getQuestions() {
   return apiRequest('/questions/list.php')
 }
 
-export function getCategories() {
-  return apiRequest('/categories/list.php')
-}
-
-export function createQuestion({ title, description, categoryId }, csrfToken) {
+export function createQuestion({ title, description }, csrfToken) {
   return apiRequest(
     '/questions/create.php',
-    jsonOptions({ title, content: description, category_id: categoryId }, csrfToken)
+    jsonOptions({ title, content: description }, csrfToken)
   )
 }
 
@@ -88,18 +70,7 @@ export function getQuestion(id) {
 export function updateQuestion(id, { title, description }, csrfToken) {
   return apiRequest(
     '/questions/update.php',
-    jsonOptions({ id, title, content: description }, csrfToken, 'PUT')
-  )
-}
-
-export function markQuestionEdited(id) {
-  localStorage.setItem(`pangutanabai:edited-question:${id}`, new Date().toISOString())
-}
-
-export function isQuestionEdited(question) {
-  return Boolean(
-    question.edited_at ||
-    localStorage.getItem(`pangutanabai:edited-question:${question.id}`)
+    jsonOptions({ title, content: description }, csrfToken, 'PUT')
   )
 }
 
@@ -124,67 +95,8 @@ export function voteComment(commentId, voteType, csrfToken) {
   )
 }
 
-export function toggleLike(targetType, targetId, liked, csrfToken) {
-  return apiRequest(
-    '/likes/toggle.php',
-    jsonOptions({ target_type: targetType, target_id: targetId, liked }, csrfToken)
-  )
-}
-
 export function getProfile(id) {
   return apiRequest(`/profiles/get.php?id=${encodeURIComponent(id)}`)
-}
-
-export function getSavedPosts() {
-  return apiRequest('/bookmarks/list.php')
-}
-
-export function toggleBookmark(questionId, csrfToken) {
-  return apiRequest(
-    '/bookmarks/toggle.php',
-    jsonOptions({ question_id: questionId }, csrfToken)
-  )
-}
-
-export function getNotifications() {
-  return apiRequest('/notifications/list.php')
-}
-
-export function markNotificationRead(data, csrfToken) {
-  return apiRequest(
-    '/notifications/read.php',
-    jsonOptions(data, csrfToken)
-  )
-}
-
-export function deleteNotification(id, csrfToken) {
-  return apiRequest(
-    '/notifications/delete.php',
-    jsonOptions({ id }, csrfToken, 'DELETE')
-  )
-}
-
-export function getAiSettings() {
-  return apiRequest('/ai/settings.php')
-}
-
-export function saveAiSettings(settings, csrfToken) {
-  return apiRequest('/ai/settings.php', jsonOptions(settings, csrfToken, 'PUT'))
-}
-
-export function generateAiPost(csrfToken) {
-  return apiRequest('/ai/generate.php', jsonOptions({}, csrfToken))
-}
-
-export function getReports() {
-  return apiRequest('/reports/list.php')
-}
-
-export function resolveReport(id, removeContent, csrfToken) {
-  return apiRequest(
-    '/reports/resolve.php',
-    jsonOptions({ id, remove_content: removeContent }, csrfToken)
-  )
 }
 
 export function updateProfile(formData, csrfToken) {

@@ -34,10 +34,7 @@ try {
         sendResponse(false, "User not found.", null, 401);
     }
 
-    if (!isset($_SESSION["csrf_token"]) || !is_string($_SESSION["csrf_token"]) || $_SESSION["csrf_token"] === "") {
-        createCsrfToken();
-    }
-    $csrfToken = $_SESSION["csrf_token"];
+    $csrfToken = createCsrfToken();
 
     sendResponse(
         true,

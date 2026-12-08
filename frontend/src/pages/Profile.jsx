@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { getAssetUrl, getProfile, isQuestionEdited, updateProfile as saveProfile } from '../../api.js'
+import { getAssetUrl, getProfile, updateProfile as saveProfile } from '../../api.js'
 
 function Profile({ user, setUser, csrfToken }) {
   const { id } = useParams()
@@ -206,7 +206,6 @@ function Profile({ user, setUser, csrfToken }) {
               >
                 {q.title}
               </Link>
-              {isQuestionEdited(q) && <span className="edited-badge">Edited post</span>}
 
               <p className="question-description">
                 {q.description}

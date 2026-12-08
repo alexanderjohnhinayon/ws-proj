@@ -69,7 +69,7 @@ function Admin({ user, csrfToken }) {
           onChange={e => set('auto_replies_enabled', e.target.checked ? 1 : 0)} /> Automatic AI replies</label><br />
         <label>Daily post limit <input type="number" min="0" max="50" value={settings.daily_post_limit}
           onChange={e => set('daily_post_limit', e.target.value)} /></label><br />
-        <label>Replies per question (random 2-5; set 0 to disable) <input type="number" min="0" max="5" value={settings.replies_per_question}
+        <label>Replies per question (0 to disable, otherwise 2-5) <input type="number" min="0" max="5" value={settings.replies_per_question}
           onChange={e => set('replies_per_question', e.target.value)} /></label>
         <div className="form-buttons">
           <button className="primary-btn" onClick={save}>Save settings</button>

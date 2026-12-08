@@ -3,7 +3,6 @@
 require_once __DIR__ . "/../config/cors.php";
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../helpers/auth.php";
-require_once __DIR__ . "/../helpers/questions.php";
 
 requireMethod("PUT");
 $userId = requireLogin();
@@ -17,8 +16,8 @@ $content = sanitizeText($data["content"] ?? null) ?? "";
 if (!$questionId || $questionId < 1) {
     sendResponse(false, "Invalid question ID.", null, 422);
 }
-if ($title === "") {
-    sendResponse(false, "A question title is required.", null, 422);
+if ($title === "" || $content === "") {
+    sendResponse(false, "Title and content are required.", null, 422);
 }
 if (preg_match('/[\r\n]/', $title)) {
     sendResponse(false, "Question title cannot contain line breaks.", null, 422);
@@ -31,14 +30,11 @@ if (mb_strlen($content) > 10000) {
 }
 
 try {
-    $hasEditedAt = questionHasEditedAtColumn($pdo);
-    $editedAtUpdate = $hasEditedAt ? ", edited_at = CURRENT_TIMESTAMP" : "";
-    $editedAtReturn = $hasEditedAt ? "q.edited_at" : "NULL::timestamptz";
     $stmt = $pdo->prepare(
-        "UPDATE questions AS q
-         SET title = :title, content = :content{$editedAtUpdate}
-         WHERE q.id = :id AND q.user_id = :user_id
-         RETURNING q.id, q.user_id AS author_id, q.title, q.content AS description, q.created_at, {$editedAtReturn} AS edited_at"
+        "UPDATE questions
+         SET title = :title, content = :content
+         WHERE id = :id AND user_id = :user_id
+         RETURNING id, user_id AS author_id, title, content AS description, created_at"
     );
     $stmt->execute([
         ":title" => $title,

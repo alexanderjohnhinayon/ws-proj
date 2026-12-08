@@ -16,50 +16,19 @@ function Notifications({ csrfToken }) {
 
   async function open(n) {
     if (!Number(n.is_read)) {
-      setError('')
-      try {
-        const result = await markNotificationRead({ id: n.id }, csrfToken)
-        if (!result.success) {
-          throw new Error(result.message || 'Unable to mark notification as read.')
-        }
-        setItems(current => current.map(item => (
-          item.id === n.id ? { ...item, is_read: 1 } : item
-        )))
-        window.dispatchEvent(new Event('notifications:changed'))
-      } catch (requestError) {
-        setError(requestError.message || 'Unable to mark notification as read.')
-        return
-      }
+      await markNotificationRead({ id: n.id }, csrfToken).catch(() => {})
     }
     navigate(`/question/${n.question_id}`)
   }
 
   async function markAll() {
-    setError('')
-    try {
-      const result = await markNotificationRead({ all: true }, csrfToken)
-      if (!result.success) {
-        throw new Error(result.message || 'Unable to mark notifications as read.')
-      }
-      setItems(current => current.map(item => ({ ...item, is_read: 1 })))
-      window.dispatchEvent(new Event('notifications:changed'))
-    } catch (requestError) {
-      setError(requestError.message || 'Unable to mark notifications as read.')
-    }
+    const d = await markNotificationRead({ all: true }, csrfToken)
+    if (d.success) setItems(items.map(n => ({ ...n, is_read: 1 })))
   }
 
   async function remove(id) {
-    setError('')
-    try {
-      const result = await deleteNotification(id, csrfToken)
-      if (!result.success) {
-        throw new Error(result.message || 'Unable to remove notification.')
-      }
-      setItems(current => current.filter(item => item.id !== id))
-      window.dispatchEvent(new Event('notifications:changed'))
-    } catch (requestError) {
-      setError(requestError.message || 'Unable to remove notification.')
-    }
+    const d = await deleteNotification(id, csrfToken)
+    if (d.success) setItems(items.filter(n => n.id !== id))
   }
 
   const shown = items.filter(n => !unreadOnly || !Number(n.is_read))
@@ -78,10 +47,7 @@ function Notifications({ csrfToken }) {
       )}
       {shown.map(n => (
         <div key={n.id} className="question-card" style={{ borderLeft: Number(n.is_read) ? undefined : '4px solid #4656A6' }}>
-          <p onClick={() => open(n)} style={{ cursor: 'pointer' }}>
-            {n.message}
-            {!Number(n.is_read) && <span className="notification-dot inline-notification-dot" aria-label="Unread" />}
-          </p>
+          <p onClick={() => open(n)} style={{ cursor: 'pointer' }}>{n.message}</p>
           <div className="question-footer">
             <span className="question-date">{new Date(n.created_at).toLocaleString()}</span>
             <button className="save-btn" onClick={() => remove(n.id)}>Remove</button>
