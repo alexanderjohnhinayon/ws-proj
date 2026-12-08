@@ -3,6 +3,7 @@
 require_once __DIR__ . "/../config/cors.php";
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../helpers/auth.php";
+require_once __DIR__ . "/../helpers/questions.php";
 
 requireMethod("GET");
 
@@ -12,6 +13,7 @@ if (!$questionId || $questionId < 1) {
 }
 
 try {
+    $editedAt = questionEditedAtSelect($pdo);
     $questionStmt = $pdo->prepare(
         "SELECT
             q.id,
@@ -19,10 +21,13 @@ try {
             q.title,
             q.content AS description,
             q.created_at,
+            {$editedAt} AS edited_at,
+            cat.name AS category,
             u.username,
             u.profile_picture
          FROM questions q
          JOIN users u ON u.id = q.user_id
+         LEFT JOIN categories cat ON cat.id = q.category_id
          WHERE q.id = :question_id"
     );
     $questionStmt->execute([":question_id" => $questionId]);

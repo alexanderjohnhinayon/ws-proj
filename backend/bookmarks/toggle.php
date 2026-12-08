@@ -16,7 +16,9 @@ if (!$questionId || $questionId < 1) {
 try {
     $exists = $pdo->prepare("SELECT 1 FROM questions WHERE id = :id");
     $exists->execute([":id" => $questionId]);
-    if (!$exists->fetchColumn()) {
+    $postExists = $exists->fetchColumn();
+    $exists->closeCursor();
+    if (!$postExists) {
         sendResponse(false, "Post not found.", null, 404);
     }
 
@@ -27,7 +29,11 @@ try {
         sendResponse(true, "Bookmark removed.", ["bookmarked" => false]);
     }
 
-    $ins = $pdo->prepare("INSERT IGNORE INTO bookmarks (user_id, question_id) VALUES (:u, :q)");
+    $ins = $pdo->prepare(
+        "INSERT INTO bookmarks (user_id, question_id)
+         VALUES (:u, :q)
+         ON CONFLICT (user_id, question_id) DO NOTHING"
+    );
     $ins->execute([":u" => $userId, ":q" => $questionId]);
     sendResponse(true, "Post saved.", ["bookmarked" => true]);
 } catch (PDOException $e) {

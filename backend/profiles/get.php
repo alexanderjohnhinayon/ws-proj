@@ -4,6 +4,7 @@
 require_once __DIR__ . "/../config/cors.php";
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../helpers/response.php";
+require_once __DIR__ . "/../helpers/questions.php";
 
 requireMethod("GET");
 
@@ -14,6 +15,7 @@ if (!$id || $id < 1) {
 }
 
 try {
+    $editedAt = questionEditedAtSelect($pdo);
 
     $stmt = $pdo->prepare("
         SELECT
@@ -41,6 +43,7 @@ try {
             q.title,
             q.content AS description,
             q.created_at,
+            {$editedAt} AS edited_at,
             COUNT(c.id) AS comment_count
         FROM questions q
         LEFT JOIN comments c ON c.question_id = q.id

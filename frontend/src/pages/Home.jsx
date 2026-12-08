@@ -1,18 +1,32 @@
 
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import QuestionCard from '../components/QuestionCard'
-import { createQuestion as postQuestion, getQuestions } from '../../api.js'
+import { createQuestion as postQuestion, getCategories, getQuestions } from '../../api.js'
 
 function Home({ user, csrfToken }) {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   const [questions, setQuestions] = useState([])
+  const [categories, setCategories] = useState([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
-  const [search, setSearch] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [search, setSearch] = useState(searchParams.get('search') || '')
   const [showForm, setShowForm] = useState(false)
   const [sort, setSort] = useState('newest')
   const [error, setError] = useState('')
+  const [categoryError, setCategoryError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const postingRef = useRef(false)
+
+  useEffect(() => {
+    setSearch(searchParams.get('search') || '')
+    if (searchParams.get('create') === '1' && user) {
+      setShowForm(true)
+    }
+  }, [searchParams, user])
 
   async function loadQuestions() {
 
@@ -32,38 +46,63 @@ function Home({ user, csrfToken }) {
     }
   }
 
+  async function loadCategories() {
+    try {
+      const data = await getCategories()
+      if (!data.success) {
+        throw new Error(data.message || 'Unable to load categories.')
+      }
+      setCategories(Array.isArray(data.data) ? data.data : [])
+      setCategoryError('')
+    } catch (requestError) {
+      console.error(requestError)
+      setCategoryError(requestError.message || 'Unable to load categories.')
+    }
+  }
+
   useEffect(() => {
     loadQuestions()
+    loadCategories()
   }, [])
 
   async function createQuestion(e) {
 
     e.preventDefault()
+    if (postingRef.current) return
+    postingRef.current = true
+    setSubmitting(true)
 
     try {
-      const data = await postQuestion({ title, description }, csrfToken)
+      const data = await postQuestion({ title, description, categoryId }, csrfToken)
 
       if (data.success) {
         setTitle('')
         setDescription('')
+        setCategoryId('')
         setShowForm(false)
-        await loadQuestions()
+        navigate(`/question/${data.data.id}`)
       } else {
         alert(data.message)
       }
     } catch (error) {
       alert(error.message || 'Unable to connect to the server.')
+    } finally {
+      postingRef.current = false
+      setSubmitting(false)
     }
   }
 
   const filteredQuestions = questions
     .filter(q =>
-      q.title.toLowerCase().includes(search.toLowerCase()) ||
-      q.description.toLowerCase().includes(search.toLowerCase())
+      (q.title || '').toLowerCase().includes(search.toLowerCase()) ||
+      (q.description || '').toLowerCase().includes(search.toLowerCase())
     )
     .sort((a, b) => {
       if (sort === 'oldest') {
         return new Date(a.created_at) - new Date(b.created_at)
+      }
+      if (sort === 'trending') {
+        return Number(b.comment_count || 0) - Number(a.comment_count || 0)
       }
 
       return new Date(b.created_at) - new Date(a.created_at)
@@ -73,48 +112,27 @@ function Home({ user, csrfToken }) {
     <main className="home-container">
 
       <section className="welcome-section">
-
-        <div>
-          <p className="welcome-tag">WELCOME TO PANGUTANABAI</p>
-
-          <h1>
-            Got a question?
-            <br />
-            <span>Ask the community, Bai.</span>
-          </h1>
-
-          <p>
-            A place where curiosity meets knowledge.
-            Ask questions, share answers, and learn together.
-          </p>
-
+        <img className="welcome-logo" src="/logo.png" alt="PangutanaBai" />
+        <div className="welcome-copy">
+          <h1>ASK. SHARE. LEARN TOGETHER.</h1>
+          <p>A community where every question matters.</p>
         </div>
-
-        <div className="welcome-icon">💬</div>
-
       </section>
+
+      <div className="feed-toolbar">
+        <button
+          type="button"
+          className={`trending-pill${sort === 'trending' ? ' selected' : ''}`}
+          onClick={() => setSort(sort === 'trending' ? 'newest' : 'trending')}
+          aria-pressed={sort === 'trending'}
+        >
+          <span aria-hidden="true">🔥</span> Trending
+        </button>
+      </div>
 
       <div className="home-layout">
 
-        <section className="feed-section">
-
-          <div className="feed-header">
-
-            <div>
-              <h2>Community Discussions</h2>
-              <p>Explore questions from the community.</p>
-            </div>
-
-            {user && (
-              <button
-                className="primary-btn"
-                onClick={() => setShowForm(!showForm)}
-              >
-                + Ask Question
-              </button>
-            )}
-
-          </div>
+        <section className="feed-section" id="explore">
 
           {!user && (
             <div className="login-notice">
@@ -138,23 +156,41 @@ function Home({ user, csrfToken }) {
                 required
               />
 
+              <select
+                aria-label="Question category"
+                value={categoryId}
+                onChange={e => setCategoryId(e.target.value)}
+                disabled={submitting || categories.length === 0}
+                required
+              >
+                <option value="">Choose a category...</option>
+                {categories.map(category => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </select>
+              {categoryError && <p className="auth-error" role="alert">{categoryError}</p>}
+
               <textarea
-                placeholder="Provide more details about your question..."
+                placeholder="Provide more details about your question (optional)..."
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 maxLength="10000"
-                required
               />
 
               <div className="form-buttons">
 
-                <button type="submit" className="primary-btn">
-                  Post Question
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={submitting || categories.length === 0}
+                >
+                  {submitting ? 'Posting...' : 'Post Question'}
                 </button>
 
                 <button
                   type="button"
                   className="cancel-btn"
+                  disabled={submitting}
                   onClick={() => setShowForm(false)}
                 >
                   Cancel
@@ -164,25 +200,6 @@ function Home({ user, csrfToken }) {
 
             </form>
           )}
-
-          <div className="feed-controls">
-
-            <input
-              type="text"
-              placeholder="🔍 Search discussions..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-
-            <select
-              value={sort}
-              onChange={e => setSort(e.target.value)}
-            >
-              <option value="newest">Newest</option>
-              <option value="oldest">Oldest</option>
-            </select>
-
-          </div>
 
           <div className="question-list">
 
@@ -197,6 +214,8 @@ function Home({ user, csrfToken }) {
                 <QuestionCard
                   key={question.id}
                   question={question}
+                  user={user}
+                  csrfToken={csrfToken}
                 />
               ))
 

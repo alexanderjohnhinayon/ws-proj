@@ -2,13 +2,15 @@
 require_once __DIR__ . "/../config/cors.php";
 require_once __DIR__ . "/../config/database.php";
 require_once __DIR__ . "/../helpers/auth.php";
+require_once __DIR__ . "/../helpers/questions.php";
 
 requireMethod("GET");
 $userId = requireLogin();
 
 try {
+    $editedAt = questionEditedAtSelect($pdo);
     $stmt = $pdo->prepare(
-        "SELECT q.id, q.title, q.content AS description, q.created_at, q.post_type, cat.name AS category,
+        "SELECT q.id, q.title, q.content AS description, q.created_at, {$editedAt} AS edited_at, q.post_type, cat.name AS category,
                 u.id AS author_id, u.username, u.profile_picture, (p.id IS NOT NULL) AS is_ai, 1 AS bookmarked,
                 (SELECT COUNT(*) FROM comments c WHERE c.question_id = q.id) AS comment_count,
                 (SELECT COUNT(*) FROM question_likes ql WHERE ql.question_id = q.id) AS like_count,
