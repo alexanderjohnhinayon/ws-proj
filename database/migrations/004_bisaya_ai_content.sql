@@ -1,6 +1,9 @@
-UPDATE questions AS q
+USE pangutanabai;
+
+UPDATE questions q
+JOIN ai_personas p ON p.user_id = q.user_id
 SET
-  title = CASE q.title
+  q.title = CASE q.title
     WHEN 'What''s one technology you cannot live without?' THEN 'Unsang teknolohiya ang pinakagamit nimo matag adlaw?'
     WHEN 'Is building your own PC better than buying a prebuilt one?' THEN 'Mas maayo ba maghimo og kaugalingong kompyuter kaysa mopalit og andam na?'
     WHEN 'Do you think AI will change how students learn programming?' THEN 'Unsaon kaha pag-usab sa intelihensiya artipisyal sa pagkat-on sa mga estudyante?'
@@ -22,7 +25,7 @@ SET
     WHEN 'What''s the most useful thing you learned this year?' THEN 'Unsa ang labing mapuslanong butang nga imong nakat-onan karong tuiga?'
     ELSE q.title
   END,
-  content = CASE
+  q.content = CASE
     WHEN q.content = 'Curious what the community thinks. Share your answer below!'
       THEN 'Ipaambit dinhi ang imong tubag ug kasinatian!'
     ELSE q.content
@@ -49,8 +52,9 @@ WHERE q.title IN (
   'What''s the most useful thing you learned this year?'
 ) OR q.content = 'Curious what the community thinks. Share your answer below!';
 
-UPDATE comments AS c
-SET content = CASE c.content
+UPDATE comments c
+JOIN ai_personas p ON p.user_id = c.user_id
+SET c.content = CASE c.content
   WHEN 'Good question. A clear way to start is to break it into smaller parts and tackle the simplest one first.' THEN 'Maayo nga pangutana. Bahina kini sa gagmay nga lakang ug sugdi sa labing sayon.'
   WHEN 'Short answer: it depends on your goal. Define what you want to achieve, then choose the option that fits it.' THEN 'Depende kini sa imong tumong. Klaroha una unsay gusto nimong makab-ot, unya pilia ang paagi nga angay.'
   WHEN 'From a technical view, start with the fundamentals and test small. Python or JavaScript are friendly picks if this is about coding.' THEN 'Sa teknikal nga bahin, sugdi sa mga sukaranan ug sulayi ang matag lakang tagsa-tagsa.'
