@@ -23,11 +23,9 @@ if ($port === false || $port < 1 || $port > 65535) {
     exit;
 }
 
-$endpointId = preg_replace("/-pooler$/", "", explode(".", $host, 2)[0]);
-
 try {
     $sslMode = getenv("DB_SSLMODE") ?: "require";
-    $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;sslmode=$sslMode;options='endpoint=$endpointId'";
+    $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;sslmode=$sslMode";
 
     $pdo = new PDO(
         $dsn,
