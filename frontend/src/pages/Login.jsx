@@ -23,8 +23,6 @@ function Login({ setUser, setCsrfToken }) {
         setUser(data.data.user)
         setCsrfToken(data.data.csrf_token)
 
-        alert('Welcome to PangutanaBai!')
-
         navigate('/')
 
       } else {

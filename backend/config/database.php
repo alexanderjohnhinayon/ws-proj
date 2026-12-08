@@ -10,7 +10,7 @@ $password = $config["password"];
 
 $configuredPort = $config["port"] ?? getenv("DB_PORT");
 $port = ($configuredPort === null || $configuredPort === false || $configuredPort === "")
-    ? 3306
+    ? 5432
     : filter_var($configuredPort, FILTER_VALIDATE_INT);
 if ($port === false || $port < 1 || $port > 65535) {
     error_log("Database connection failed: invalid database port.");
@@ -24,8 +24,8 @@ if ($port === false || $port < 1 || $port > 65535) {
 }
 
 try {
-
-    $dsn = "mysql:host=$host;port=$port;dbname=$dbname;charset=utf8mb4";
+    $sslMode = getenv("DB_SSLMODE") ?: "require";
+    $dsn = "pgsql:host=$host;port=$port;dbname=$dbname;sslmode=$sslMode";
 
     $pdo = new PDO(
         $dsn,
