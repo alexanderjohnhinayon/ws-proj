@@ -49,20 +49,23 @@ function App() {
   }, [])
 
   const needsSession = ['/saved', '/notifications', '/admin'].includes(location.pathname)
+  const isAuthRoute = ['/login', '/register'].includes(location.pathname)
   if (loading && needsSession) {
     return <div className="loading">Loading PangutanaBai...</div>
   }
 
   return (
     <div className="app-shell">
-      <Navbar
-        user={user}
-        setUser={setUser}
-        csrfToken={csrfToken}
-        setCsrfToken={setCsrfToken}
-      />
+      {!isAuthRoute && (
+        <Navbar
+          user={user}
+          setUser={setUser}
+          csrfToken={csrfToken}
+          setCsrfToken={setCsrfToken}
+        />
+      )}
 
-      <div className="app-content">
+      <div className={`app-content${isAuthRoute ? ' auth-only' : ''}`}>
         <Routes>
 
           <Route

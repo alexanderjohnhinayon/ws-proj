@@ -33,19 +33,20 @@ if (mb_strlen($content) > 5000) {
 
 try {
 
-    $check = $pdo->prepare(
-        "SELECT id FROM questions WHERE id = :id"
-    );
+    $check = $pdo->prepare("SELECT id FROM questions WHERE id = :id");
 
     $check->execute([":id" => $questionId]);
 
-    if (!$check->fetch()) {
+    $question = $check->fetch();
+    $check->closeCursor();
+    if (!$question) {
         sendResponse(false, "Question not found.", null, 404);
     }
 
     $stmt = $pdo->prepare(
         "INSERT INTO comments (question_id, user_id, content)
-         VALUES (:question_id, :user_id, :content)"
+         VALUES (:question_id, :user_id, :content)
+         RETURNING id, question_id, user_id, content, created_at"
     );
 
     $stmt->execute([
@@ -54,13 +55,25 @@ try {
         ":content" => $content
     ]);
 
-    $commentId = (int)$pdo->lastInsertId();
-    $commentStmt = $pdo->prepare(
-        "SELECT id, question_id, user_id, content, created_at
-         FROM comments WHERE id = :id"
-    );
-    $commentStmt->execute([":id" => $commentId]);
-    $comment = $commentStmt->fetch();
+    $comment = $stmt->fetch();
+    $stmt->closeCursor();
+
+    try {
+        $notification = $pdo->prepare(
+            "INSERT INTO notifications (user_id, type, question_id, message)
+             SELECT q.user_id, 'comment', q.id, actor.username || ' commented on your question.'
+             FROM questions q
+             JOIN users actor ON actor.id = :actor_id
+             WHERE q.id = :question_id AND q.user_id <> actor.id"
+        );
+        $notification->execute([
+            ":actor_id" => $userId,
+            ":question_id" => $questionId
+        ]);
+        $notification->closeCursor();
+    } catch (PDOException $notificationError) {
+        error_log("Comment notification failed: " . $notificationError->getMessage());
+    }
 
     sendResponse(true, "Comment posted successfully.", $comment, 201);
 

@@ -1,5 +1,5 @@
 const API_URL = (import.meta.env.VITE_API_BASE_URL || '/backend').replace(/\/+$/, '')
-const API_TIMEOUT_MS = 8000
+const API_TIMEOUT_MS = 30000
 
 async function apiRequest(endpoint, options = {}) {
   const controller = new AbortController()
@@ -70,10 +70,14 @@ export function getQuestions() {
   return apiRequest('/questions/list.php')
 }
 
-export function createQuestion({ title, description }, csrfToken) {
+export function getCategories() {
+  return apiRequest('/categories/list.php')
+}
+
+export function createQuestion({ title, description, categoryId }, csrfToken) {
   return apiRequest(
     '/questions/create.php',
-    jsonOptions({ title, content: description }, csrfToken)
+    jsonOptions({ title, content: description, category_id: categoryId }, csrfToken)
   )
 }
 
@@ -84,7 +88,18 @@ export function getQuestion(id) {
 export function updateQuestion(id, { title, description }, csrfToken) {
   return apiRequest(
     '/questions/update.php',
-    jsonOptions({ title, content: description }, csrfToken, 'PUT')
+    jsonOptions({ id, title, content: description }, csrfToken, 'PUT')
+  )
+}
+
+export function markQuestionEdited(id) {
+  localStorage.setItem(`pangutanabai:edited-question:${id}`, new Date().toISOString())
+}
+
+export function isQuestionEdited(question) {
+  return Boolean(
+    question.edited_at ||
+    localStorage.getItem(`pangutanabai:edited-question:${question.id}`)
   )
 }
 

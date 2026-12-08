@@ -1,19 +1,25 @@
 
-import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import QuestionCard from '../components/QuestionCard'
-import { createQuestion as postQuestion, getQuestions } from '../../api.js'
+import { createQuestion as postQuestion, getCategories, getQuestions } from '../../api.js'
 
 function Home({ user, csrfToken }) {
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
   const [questions, setQuestions] = useState([])
+  const [categories, setCategories] = useState([])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [categoryId, setCategoryId] = useState('')
   const [search, setSearch] = useState(searchParams.get('search') || '')
   const [showForm, setShowForm] = useState(false)
   const [sort, setSort] = useState('newest')
   const [error, setError] = useState('')
+  const [categoryError, setCategoryError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const postingRef = useRef(false)
 
   useEffect(() => {
     setSearch(searchParams.get('search') || '')
@@ -40,27 +46,49 @@ function Home({ user, csrfToken }) {
     }
   }
 
+  async function loadCategories() {
+    try {
+      const data = await getCategories()
+      if (!data.success) {
+        throw new Error(data.message || 'Unable to load categories.')
+      }
+      setCategories(Array.isArray(data.data) ? data.data : [])
+      setCategoryError('')
+    } catch (requestError) {
+      console.error(requestError)
+      setCategoryError(requestError.message || 'Unable to load categories.')
+    }
+  }
+
   useEffect(() => {
     loadQuestions()
+    loadCategories()
   }, [])
 
   async function createQuestion(e) {
 
     e.preventDefault()
+    if (postingRef.current) return
+    postingRef.current = true
+    setSubmitting(true)
 
     try {
-      const data = await postQuestion({ title, description }, csrfToken)
+      const data = await postQuestion({ title, description, categoryId }, csrfToken)
 
       if (data.success) {
         setTitle('')
         setDescription('')
+        setCategoryId('')
         setShowForm(false)
-        await loadQuestions()
+        navigate(`/question/${data.data.id}`)
       } else {
         alert(data.message)
       }
     } catch (error) {
       alert(error.message || 'Unable to connect to the server.')
+    } finally {
+      postingRef.current = false
+      setSubmitting(false)
     }
   }
 
@@ -128,23 +156,41 @@ function Home({ user, csrfToken }) {
                 required
               />
 
+              <select
+                aria-label="Question category"
+                value={categoryId}
+                onChange={e => setCategoryId(e.target.value)}
+                disabled={submitting || categories.length === 0}
+                required
+              >
+                <option value="">Choose a category...</option>
+                {categories.map(category => (
+                  <option key={category.id} value={category.id}>{category.name}</option>
+                ))}
+              </select>
+              {categoryError && <p className="auth-error" role="alert">{categoryError}</p>}
+
               <textarea
-                placeholder="Provide more details about your question..."
+                placeholder="Provide more details about your question (optional)..."
                 value={description}
                 onChange={e => setDescription(e.target.value)}
                 maxLength="10000"
-                required
               />
 
               <div className="form-buttons">
 
-                <button type="submit" className="primary-btn">
-                  Post Question
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={submitting || categories.length === 0}
+                >
+                  {submitting ? 'Posting...' : 'Post Question'}
                 </button>
 
                 <button
                   type="button"
                   className="cancel-btn"
+                  disabled={submitting}
                   onClick={() => setShowForm(false)}
                 >
                   Cancel

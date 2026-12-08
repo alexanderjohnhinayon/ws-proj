@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { getAssetUrl, logoutUser } from '../../api.js'
+import { getAssetUrl, getNotifications, logoutUser } from '../../api.js'
 
 const navigationItems = [
-  { to: '/', label: 'Home', icon: 'home', end: true },
   { to: '/#explore', label: 'Explore', icon: 'search' },
   { to: '/saved', label: 'Saved', icon: 'bookmark' },
   { to: '/notifications', label: 'Notifications', icon: 'bell' }
@@ -47,6 +46,7 @@ function Navbar({ user, setUser, csrfToken, setCsrfToken }) {
   const location = useLocation()
   const [search, setSearch] = useState('')
   const [darkMode, setDarkMode] = useState(false)
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false)
 
   useEffect(() => {
     setSearch(new URLSearchParams(location.search).get('search') || '')
@@ -56,6 +56,40 @@ function Navbar({ user, setUser, csrfToken, setCsrfToken }) {
     document.body.classList.toggle('dark-theme', darkMode)
     return () => document.body.classList.remove('dark-theme')
   }, [darkMode])
+
+  useEffect(() => {
+    if (!user) {
+      setHasUnreadNotifications(false)
+      return
+    }
+
+    let active = true
+    async function refreshUnreadNotifications() {
+      try {
+        const result = await getNotifications()
+        if (!result.success) {
+          throw new Error(result.message || 'Unable to load notifications.')
+        }
+        if (active) {
+          setHasUnreadNotifications(
+            result.data.some(notification => !Number(notification.is_read))
+          )
+        }
+      } catch (error) {
+        console.error('Notification indicator error:', error)
+      }
+    }
+
+    refreshUnreadNotifications()
+    const intervalId = window.setInterval(refreshUnreadNotifications, 30000)
+    window.addEventListener('notifications:changed', refreshUnreadNotifications)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+      window.removeEventListener('notifications:changed', refreshUnreadNotifications)
+    }
+  }, [user?.id, location.pathname])
 
   async function logout() {
     try {
@@ -103,7 +137,12 @@ function Navbar({ user, setUser, csrfToken, setCsrfToken }) {
                 }
               } : undefined}
             >
-              <span className="sidebar-icon"><Icon name={item.icon} /></span>
+              <span className="sidebar-icon">
+                <Icon name={item.icon} />
+                {item.label === 'Notifications' && hasUnreadNotifications && (
+                  <span className="notification-dot" aria-hidden="true" />
+                )}
+              </span>
               <span>{item.label}</span>
             </NavLink>
           ))}
@@ -164,8 +203,13 @@ function Navbar({ user, setUser, csrfToken, setCsrfToken }) {
           >
             <Icon name={darkMode ? 'sun' : 'moon'} />
           </button>
-          <Link className="topbar-icon" to="/notifications" aria-label="Notifications">
+          <Link
+            className="topbar-icon notification-bell"
+            to="/notifications"
+            aria-label={hasUnreadNotifications ? 'Notifications (unread)' : 'Notifications'}
+          >
             <Icon name="bell" />
+            {hasUnreadNotifications && <span className="notification-dot" aria-hidden="true" />}
           </Link>
           {user ? (
             <Link

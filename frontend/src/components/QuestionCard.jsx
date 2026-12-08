@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getAssetUrl, toggleBookmark } from '../../api.js'
+import { getAssetUrl, isQuestionEdited, toggleBookmark } from '../../api.js'
 import LikeButton from './LikeButton'
 
 function QuestionCard({ question, user, csrfToken, onUnsave }) {
@@ -44,8 +44,15 @@ function QuestionCard({ question, user, csrfToken, onUnsave }) {
         <span className="question-date">
           {new Date(question.created_at).toLocaleDateString()}
         </span>
+        {isQuestionEdited(question) && (
+          <span className="edited-badge">Edited post</span>
+        )}
 
       </div>
+
+      {question.category && (
+        <span className="question-category">{question.category}</span>
+      )}
 
       <Link
         to={`/question/${question.id}`}

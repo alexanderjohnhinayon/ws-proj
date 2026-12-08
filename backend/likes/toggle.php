@@ -33,16 +33,19 @@ if (!is_bool($liked)) {
 $target = $targets[$targetType];
 
 try {
-    $check = $pdo->prepare("SELECT id FROM {$target["parent_table"]} WHERE id = :id");
+    $check = $pdo->prepare("SELECT id, user_id FROM {$target["parent_table"]} WHERE id = :id");
     $check->execute([":id" => $targetId]);
-    if (!$check->fetch()) {
+    $parent = $check->fetch();
+    $check->closeCursor();
+    if (!$parent) {
         sendResponse(false, ucfirst($targetType) . " not found.", null, 404);
     }
 
     if ($liked) {
         $stmt = $pdo->prepare(
-            "INSERT IGNORE INTO {$target["table"]} ({$target["id_column"]}, user_id)
-             VALUES (:target_id, :user_id)"
+            "INSERT INTO {$target["table"]} ({$target["id_column"]}, user_id)
+             VALUES (:target_id, :user_id)
+             ON CONFLICT ({$target["id_column"]}, user_id) DO NOTHING"
         );
     } else {
         $stmt = $pdo->prepare(
@@ -55,6 +58,27 @@ try {
         ":target_id" => $targetId,
         ":user_id" => $userId
     ]);
+    $newLike = $liked && $stmt->rowCount() > 0;
+    $stmt->closeCursor();
+
+    if ($newLike && (int)$parent["user_id"] !== (int)$userId) {
+        try {
+            $notification = $pdo->prepare(
+                "INSERT INTO notifications (user_id, type, question_id, message)
+                 SELECT q.user_id, 'upvote', q.id, actor.username || ' liked your question.'
+                 FROM questions q
+                 JOIN users actor ON actor.id = :actor_id
+                 WHERE q.id = :question_id AND q.user_id <> actor.id"
+            );
+            $notification->execute([
+                ":actor_id" => $userId,
+                ":question_id" => $targetId
+            ]);
+            $notification->closeCursor();
+        } catch (PDOException $notificationError) {
+            error_log("Like notification failed: " . $notificationError->getMessage());
+        }
+    }
 
     $count = $pdo->prepare(
         "SELECT COUNT(*) FROM {$target["table"]} WHERE {$target["id_column"]} = :target_id"

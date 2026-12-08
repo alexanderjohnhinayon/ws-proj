@@ -1,6 +1,6 @@
 DirectoryIndex index.php
 Require all denied
 
-<FilesMatch "^(?:(register|login|logout|me|create|list|get|update|delete|vote)\.php|[a-f0-9]{32}\.(jpg|png|webp))$">
+<FilesMatch "^(?:(register|login|logout|me|create|list|get|update|delete|vote|toggle|read|resolve|settings|generate|profiles)\.php|[a-f0-9]{32}\.(jpg|png|webp))$">
     Require all granted
 </FilesMatch>

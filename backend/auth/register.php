@@ -71,7 +71,8 @@ try {
 
     $stmt = $pdo->prepare(
         "INSERT INTO users (username, email, password)
-         VALUES (:username, :email, :password)"
+         VALUES (:username, :email, :password)
+         RETURNING id, username, email, profile_picture"
     );
 
     $stmt->execute([
@@ -80,12 +81,7 @@ try {
         ":password" => $hashedPassword
     ]);
 
-    $userId = (int)$pdo->lastInsertId();
-    $userStmt = $pdo->prepare(
-        "SELECT id, username, email, profile_picture FROM users WHERE id = :id"
-    );
-    $userStmt->execute([":id" => $userId]);
-    $user = $userStmt->fetch();
+    $user = $stmt->fetch();
 
     session_regenerate_id(true);
 
@@ -108,7 +104,7 @@ try {
 
     error_log($e->getMessage());
 
-    if (($e->errorInfo[1] ?? null) === 1062) {
+    if ($e->getCode() === "23505") {
         sendResponse(false, "Username or email already exists.", null, 409);
     }
 

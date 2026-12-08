@@ -66,7 +66,8 @@ try {
          SET bio = :bio,
              credentials = :credentials,
              profile_picture = COALESCE(:profile_picture, profile_picture)
-         WHERE id = :user_id"
+         WHERE id = :user_id
+         RETURNING id, username, email, profile_picture, bio, credentials"
     );
     $stmt->execute([
         ":bio" => $bio,
@@ -74,12 +75,7 @@ try {
         ":profile_picture" => $newImagePath,
         ":user_id" => $userId
     ]);
-    $userStmt = $pdo->prepare(
-        "SELECT id, username, email, profile_picture, bio, credentials
-         FROM users WHERE id = :user_id"
-    );
-    $userStmt->execute([":user_id" => $userId]);
-    $user = $userStmt->fetch();
+    $user = $stmt->fetch();
 
     if (!$user) {
         if ($newImageFullPath && is_file($newImageFullPath)) {
